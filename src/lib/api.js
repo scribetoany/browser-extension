@@ -65,6 +65,16 @@ export const transcribeLink = (url, { language = 'auto', diarize = false }) =>
     body: JSON.stringify({ url, language, diarize }),
   });
 
+/**
+ * Save a YouTube video's own captions as a finished transcript (free, no
+ * minutes used); returns { id, status: 'done' }. See lib/youtube.js.
+ */
+export const importCaptions = (body) =>
+  json('/transcriptions/import', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+
 /** The finished transcript as text: txt (with timestamps), srt or vtt. */
 export async function getTranscript(id, format) {
   const res = await request(

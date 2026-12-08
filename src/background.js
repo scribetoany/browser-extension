@@ -8,6 +8,7 @@ import { AuthError, signIn, signOut } from './lib/auth.js';
 import { ext, siteUrl } from './lib/config.js';
 import { addJob, isFinished, loadJobs, updateJob } from './lib/jobs.js';
 import { canTranscribe, classifyLink } from './lib/links.js';
+import { importYouTubeTab } from './lib/youtube.js';
 
 /**
  * Background worker: the right-click menu, sign-in (the popup closes when the
@@ -20,6 +21,13 @@ const POLL_ALARM = 'poll';
 const POLL_MINUTES = 0.5;
 
 // Link patterns the right-click menu appears on (see lib/links.js).
+// YouTube video pages, where the page menu saves the video's transcript.
+const YOUTUBE_PATTERNS = [
+  '*://www.youtube.com/watch*',
+  '*://m.youtube.com/watch*',
+  '*://www.youtube.com/live/*',
+];
+
 const LINK_PATTERNS = [
   '*://*.x.com/*/status/*',
   '*://x.com/*/status/*',
@@ -48,6 +56,12 @@ ext.runtime.onInstalled.addListener(async () => {
     contexts: ['page'],
     documentUrlPatterns: LINK_PATTERNS,
   });
+  ext.contextMenus.create({
+    id: `${MENU_ID}-youtube`,
+    title: "Get this video's transcript with ScribeToAny",
+    contexts: ['page', 'video'],
+    documentUrlPatterns: YOUTUBE_PATTERNS,
+  });
 });
 
 function notify(id, title, message) {
@@ -67,7 +81,31 @@ async function startTranscription(url, options = {}) {
   return job;
 }
 
-ext.contextMenus.onClicked.addListener(async (info) => {
+/** Save the transcript of the YouTube video open in `tab`. */
+async function saveYouTubeTranscript(tab) {
+  try {
+    const job = await importYouTubeTab(tab);
+    notify(
+      `job:${job.id}`,
+      'Transcript saved',
+      `${job.name} is in your ScribeToAny account. Click to open it.`
+    );
+  } catch (error) {
+    notify(
+      'failed-start',
+      "Couldn't get the transcript",
+      error instanceof ApiError && error.code === SIGNED_OUT
+        ? 'Click the ScribeToAny icon in the toolbar to sign in first.'
+        : error.message
+    );
+  }
+}
+
+ext.contextMenus.onClicked.addListener(async (info, tab) => {
+  if (info.menuItemId === `${MENU_ID}-youtube`) {
+    if (tab?.id != null) await saveYouTubeTranscript(tab);
+    return;
+  }
   const url =
     info.menuItemId === `${MENU_ID}-page`
       ? info.pageUrl
@@ -77,7 +115,9 @@ ext.contextMenus.onClicked.addListener(async (info) => {
     notify(
       'unsupported',
       "Can't transcribe this link",
-      kind === 'blocked'
+      kind === 'youtube'
+        ? 'Open the video, then click the ScribeToAny icon to save its transcript.'
+        : kind === 'blocked'
         ? `${platform} doesn't allow downloads from servers. Download the video and upload it on scribetoany.com.`
         : 'Works with X, Twitch, Loom, Google Drive and Dropbox links, or a direct link to an audio or video file.'
     );

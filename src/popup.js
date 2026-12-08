@@ -16,6 +16,7 @@ import {
 import { BASE_URL, ext, siteUrl } from './lib/config.js';
 import { isFinished, loadJobs, updateJob } from './lib/jobs.js';
 import { classifyLink } from './lib/links.js';
+import { importYouTubeTab } from './lib/youtube.js';
 
 const LANGUAGES = [
   ['auto', 'Detect language'],
@@ -149,8 +150,66 @@ async function currentTab() {
   return tab;
 }
 
+/** A YouTube video: save the transcript YouTube shows for it. */
+function renderYouTube(section, tab) {
+  const button = el('button', { className: 'primary' }, ['Get transcript']);
+  const upload = el('p', { className: 'small', hidden: true }, [
+    el('a', {
+      href: siteUrl('/dashboard'),
+      target: '_blank',
+      textContent: 'Upload a file instead',
+    }),
+  ]);
+  button.addEventListener('click', async () => {
+    showError(null);
+    upload.hidden = true;
+    button.disabled = true;
+    button.textContent = 'Reading transcript…';
+    try {
+      await importYouTubeTab(tab);
+      renderActive();
+      renderRecent().catch(() => {});
+    } catch (error) {
+      if (error instanceof ApiError && error.code === SIGNED_OUT) {
+        renderSignedOut();
+        return;
+      }
+      showError(error?.message ?? 'Something went wrong.');
+      if (error?.code === 'NO_CAPTIONS' || error?.code === 'NO_TRANSCRIPT') {
+        upload.hidden = false;
+      }
+    } finally {
+      button.disabled = false;
+      button.textContent = 'Get transcript';
+    }
+  });
+
+  section.replaceChildren(
+    el('div', { className: 'page-title', title: tab.title ?? '' }, [
+      tab.title || tab.url,
+    ]),
+    el('p', { className: 'muted small' }, [
+      "YouTube · Saves this video's transcript (from its captions) to your account. Free, no minutes used.",
+    ]),
+    button,
+    upload
+  );
+}
+
 function renderPage(section, tab) {
   const link = classifyLink(tab?.url ?? '');
+  if (link.kind === 'youtube') {
+    renderYouTube(section, tab);
+    return;
+  }
+  if (link.kind === 'blocked' && link.platform === 'YouTube') {
+    section.replaceChildren(
+      el('p', { className: 'muted' }, [
+        'Open a YouTube video (not a Short) and click this icon to save its transcript.',
+      ])
+    );
+    return;
+  }
   if (link.kind === 'blocked') {
     section.replaceChildren(
       el('p', {}, [
@@ -167,7 +226,7 @@ function renderPage(section, tab) {
   if (link.kind === 'none') {
     section.replaceChildren(
       el('p', { className: 'muted' }, [
-        'Open a video on X, Twitch, Loom, Google Drive or Dropbox, or right-click a link to one, to transcribe it.',
+        'Open a video on X, Twitch, Loom, Google Drive or Dropbox, or right-click a link to one, to transcribe it. On a YouTube video, get its transcript.',
       ]),
       el('a', {
         href: siteUrl('/dashboard'),
