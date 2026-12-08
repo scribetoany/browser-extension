@@ -36,7 +36,7 @@ const variants = {
         id: GECKO_ID,
         strict_min_version: '140.0',
         data_collection_permissions: {
-          required: ['authenticationInfo', 'browsingActivity'],
+          required: ['authenticationInfo', 'browsingActivity', 'websiteContent'],
         },
       },
     },

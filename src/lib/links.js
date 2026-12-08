@@ -3,7 +3,39 @@
  * (scribetoany.com): X, Twitch, Loom, Google Drive and Dropbox share links and
  * direct media files work; YouTube, TikTok and Instagram block downloads from
  * servers, so those videos have to be downloaded and uploaded instead.
+ *
+ * A YouTube video page is the exception: the extension saves the transcript
+ * YouTube shows for it (its captions) instead of transcribing it. See
+ * lib/youtube.js.
  */
+
+const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
+
+/**
+ * The video id when `value` links to one YouTube video with a transcript
+ * panel: a watch or live page, or a youtu.be link. Shorts have no transcript
+ * panel, so they are not included.
+ */
+export function youTubeVideoId(value) {
+  let url;
+  try {
+    url = new URL(value);
+  } catch {
+    return null;
+  }
+  const host = url.hostname.toLowerCase();
+  if (host === 'youtu.be') {
+    const id = url.pathname.split('/')[1];
+    return VIDEO_ID.test(id ?? '') ? id : null;
+  }
+  if (host !== 'youtube.com' && !host.endsWith('.youtube.com')) return null;
+  if (url.pathname === '/watch') {
+    const id = url.searchParams.get('v');
+    return VIDEO_ID.test(id ?? '') ? id : null;
+  }
+  const m = url.pathname.match(/^\/live\/([^/?#]+)/);
+  return m && VIDEO_ID.test(m[1]) ? m[1] : null;
+}
 
 const MEDIA_EXTENSIONS =
   /\.(mp3|m4a|wav|aac|ogg|oga|opus|flac|wma|mp4|m4v|mov|webm|mkv|avi|mpeg|mpg|3gp)$/i;
@@ -39,8 +71,8 @@ const BLOCKED = [
 ];
 
 /**
- * { kind: 'supported', platform } | { kind: 'blocked', platform } |
- * { kind: 'media' } | { kind: 'none' }
+ * { kind: 'supported', platform } | { kind: 'youtube', platform } |
+ * { kind: 'blocked', platform } | { kind: 'media' } | { kind: 'none' }
  */
 export function classifyLink(value) {
   let url;
@@ -52,6 +84,7 @@ export function classifyLink(value) {
   if (url.protocol !== 'https:' && url.protocol !== 'http:') {
     return { kind: 'none' };
   }
+  if (youTubeVideoId(value)) return { kind: 'youtube', platform: 'YouTube' };
   const host = url.hostname.toLowerCase();
   for (const p of BLOCKED) {
     if (hostIs(host, p.domains)) return { kind: 'blocked', platform: p.name };
