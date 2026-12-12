@@ -53,6 +53,10 @@ for (const [name, transform] of Object.entries(variants)) {
   if (base) {
     const origin = new URL(base).origin;
     m.host_permissions = [...m.host_permissions, `${origin}/*`];
+    m.content_scripts = m.content_scripts.map((cs) => ({
+      ...cs,
+      matches: [...cs.matches, `${origin}/*`],
+    }));
     const configPath = join(out, 'lib', 'config.js');
     writeFileSync(
       configPath,

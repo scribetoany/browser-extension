@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Allow YouTube access - ScribeToAny</title>
+    <link rel="stylesheet" href="popup.css" />
+    <link rel="stylesheet" href="grant.css" />
+  </head>
+  <body>
+    <header class="top">
+      <img src="icons/icon-32.png" alt="" width="20" height="20" />
+      <span class="brand">ScribeToAny</span>
+    </header>
+
+    <main>
+      <section class="card">
+        <h1>Get YouTube transcripts on scribetoany.com</h1>
+        <p class="muted">
+          To read a video's captions, ScribeToAny opens it in a background tab
+          for a few seconds, muted, reads the captions YouTube shows for it and
+          closes the tab. It all happens in your browser.
+        </p>
+        <ul class="muted points">
+          <li>Only the videos you paste on scribetoany.com.</li>
+          <li>
+            Nothing is sent to ScribeToAny unless you choose to save the
+            transcript.
+          </li>
+          <li>The video may show up in your YouTube watch history.</li>
+        </ul>
+        <button id="allow" class="primary">Allow YouTube access</button>
+        <p id="status" class="fine" role="status"></p>
+      </section>
+    </main>
+
+    <script type="module" src="grant.js"></script>
+  </body>
+</html>
