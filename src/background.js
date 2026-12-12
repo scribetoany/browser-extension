@@ -5,10 +5,14 @@ import {
   transcribeLink,
 } from './lib/api.js';
 import { AuthError, signIn, signOut } from './lib/auth.js';
-import { ext, siteUrl } from './lib/config.js';
+import { BASE_URL, ext, siteUrl } from './lib/config.js';
 import { addJob, isFinished, loadJobs, updateJob } from './lib/jobs.js';
 import { canTranscribe, classifyLink } from './lib/links.js';
 import { importYouTubeTab } from './lib/youtube.js';
+import {
+  YOUTUBE_ORIGIN,
+  fetchYouTubeCaptions,
+} from './lib/youtube-captions.js';
 
 /**
  * Background worker: the right-click menu, sign-in (the popup closes when the
@@ -186,8 +190,135 @@ ext.notifications.onClicked.addListener(async (id) => {
   ext.notifications.clear(id);
 });
 
-// Messages from the popup.
-ext.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+/*
+ * Requests from scribetoany.com's YouTube tools, relayed by bridge.js. No
+ * sign-in needed: the captions go back to the page, and nothing reaches our
+ * servers unless the visitor saves the transcript there.
+ */
+
+const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
+const LANGUAGE = /^[A-Za-z0-9-]{1,20}$/;
+const CAPTIONS_TIMEOUT_MS = 120_000;
+const MAX_QUEUED = 3;
+
+/** True when the message came from bridge.js on scribetoany.com. */
+function fromSite(sender) {
+  if (sender?.id !== ext.runtime.id || !sender.tab || !sender.url) return false;
+  try {
+    return new URL(sender.url).origin === new URL(BASE_URL).origin;
+  } catch {
+    return false;
+  }
+}
+
+const hasYouTubeAccess = () =>
+  ext.permissions.contains({ origins: [YOUTUBE_ORIGIN] });
+
+/**
+ * Open grant.html in a small window and resolve once the visitor has allowed
+ * YouTube access (true) or closed the window (false).
+ */
+async function askForYouTubeAccess() {
+  if (await hasYouTubeAccess()) return true;
+  const win = await ext.windows.create({
+    url: ext.runtime.getURL('grant.html'),
+    type: 'popup',
+    width: 460,
+    height: 520,
+  });
+  return new Promise((resolve) => {
+    const finish = (granted) => {
+      ext.permissions.onAdded.removeListener(onAdded);
+      ext.windows.onRemoved.removeListener(onRemoved);
+      resolve(granted);
+    };
+    const onAdded = (added) => {
+      if (added.origins?.includes(YOUTUBE_ORIGIN)) finish(true);
+    };
+    const onRemoved = async (id) => {
+      if (id === win.id) finish(await hasYouTubeAccess());
+    };
+    ext.permissions.onAdded.addListener(onAdded);
+    ext.windows.onRemoved.addListener(onRemoved);
+  });
+}
+
+// One video at a time: each opens a tab, and a page firing off many requests
+// shouldn't fill the visitor's tab strip.
+let captionsQueue = Promise.resolve();
+let queued = 0;
+
+function queueCaptions(task) {
+  if (queued >= MAX_QUEUED) return Promise.resolve({ ok: false, error: 'BUSY' });
+  queued++;
+  const run = captionsQueue.then(task, task);
+  captionsQueue = run.catch(() => {});
+  return run.finally(() => {
+    queued--;
+  });
+}
+
+async function readCaptions(videoId, lang, kind) {
+  let timer;
+  const timeout = new Promise((resolve) => {
+    timer = setTimeout(
+      () => resolve({ error: 'TIMEOUT' }),
+      CAPTIONS_TIMEOUT_MS
+    );
+  });
+  try {
+    const read = await Promise.race([
+      fetchYouTubeCaptions(videoId, lang, kind),
+      timeout,
+    ]);
+    return read?.error
+      ? { ok: false, error: read.error, result: read }
+      : { ok: true, result: read };
+  } catch {
+    return { ok: false, error: 'NO_TRANSCRIPT' };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function handleSiteMessage(type, payload) {
+  switch (type) {
+    case 'page:YOUTUBE_PERMISSION_STATUS':
+      return { ok: true, result: { granted: await hasYouTubeAccess() } };
+    case 'page:YOUTUBE_PERMISSION':
+      return { ok: true, result: { granted: await askForYouTubeAccess() } };
+    case 'page:YOUTUBE_CAPTIONS': {
+      const videoId = payload?.videoId;
+      const lang = payload?.lang ?? null;
+      const kind = payload?.kind ?? null;
+      if (!VIDEO_ID.test(String(videoId))) {
+        return { ok: false, error: 'BAD_REQUEST' };
+      }
+      if (lang != null && !LANGUAGE.test(String(lang))) {
+        return { ok: false, error: 'BAD_REQUEST' };
+      }
+      if (kind != null && kind !== 'manual' && kind !== 'asr') {
+        return { ok: false, error: 'BAD_REQUEST' };
+      }
+      if (!(await hasYouTubeAccess())) {
+        return { ok: false, error: 'NEEDS_PERMISSION' };
+      }
+      return queueCaptions(() => readCaptions(videoId, lang, kind));
+    }
+    default:
+      return { ok: false, error: 'BAD_REQUEST' };
+  }
+}
+
+// Messages from the popup, and from the site through bridge.js.
+ext.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (typeof message?.type === 'string' && message.type.startsWith('page:')) {
+    if (!fromSite(sender)) return false;
+    handleSiteMessage(message.type, message.payload)
+      .then(sendResponse)
+      .catch(() => sendResponse({ ok: false, error: 'NO_TRANSCRIPT' }));
+    return true;
+  }
   const run = async () => {
     switch (message?.type) {
       case 'signIn':

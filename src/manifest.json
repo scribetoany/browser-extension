@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "ScribeToAny: Transcribe Video & Audio",
   "short_name": "ScribeToAny",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "Get YouTube transcripts and transcribe videos on X, Twitch, Loom, Google Drive and Dropbox into text and SRT/VTT subtitles.",
   "homepage_url": "https://scribetoany.com/developers",
   "icons": {
@@ -32,5 +32,21 @@
     "scripting",
     "storage"
   ],
-  "host_permissions": ["https://scribetoany.com/*"]
+  "host_permissions": [
+    "https://scribetoany.com/*"
+  ],
+  "optional_host_permissions": [
+    "https://www.youtube.com/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://scribetoany.com/*"
+      ],
+      "js": [
+        "bridge.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
 }

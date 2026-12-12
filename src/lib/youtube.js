@@ -18,7 +18,7 @@ import { addJob } from './jobs.js';
  * this module's scope. Opens the transcript panel if needed, waits for its
  * lines and returns them with the video's metadata, or `{ error }`.
  */
-async function readTranscriptInPage() {
+export async function readTranscriptInPage() {
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const toMs = (stamp) => {
     const parts = stamp.trim().split(':').map(Number);
