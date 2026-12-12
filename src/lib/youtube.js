@@ -127,19 +127,37 @@ async function readTranscriptInPage() {
     document
       .querySelector('ytd-watch-metadata #description-inline-expander #expand')
       ?.click();
+    // The description fills in after the page: wait for the button a while.
+    const buttonSelector =
+      'ytd-video-description-transcript-section-renderer button';
+    for (let i = 0; i < 20 && !document.querySelector(buttonSelector); i++) {
+      await sleep(250);
+    }
     await sleep(300);
-    const button = document.querySelector(
-      'ytd-video-description-transcript-section-renderer button'
-    );
+    // The page now carries two transcript sections and the first is hidden;
+    // clicking it does nothing. Click the one on screen.
+    const buttons = [...document.querySelectorAll(buttonSelector)];
+    const button =
+      buttons.find((b) => b.offsetParent !== null) ?? buttons.at(-1);
     if (button) {
       button.click();
     } else {
-      const panel = document.querySelector(
-        'ytd-engagement-panel-section-list-renderer[target-id="engagement-panel-searchable-transcript"]'
-      );
-      panel?.setAttribute('visibility', 'ENGAGEMENT_PANEL_VISIBILITY_EXPANDED');
+      // No button: open the panel directly, new layout first.
+      for (const id of [
+        'PAmodern_transcript_view',
+        'engagement-panel-searchable-transcript',
+      ]) {
+        const panel = document.querySelector(
+          `ytd-engagement-panel-section-list-renderer[target-id="${id}"]`
+        );
+        if (panel) {
+          panel.setAttribute('visibility', 'ENGAGEMENT_PANEL_VISIBILITY_EXPANDED');
+          break;
+        }
+      }
     }
-    for (let i = 0; i < 40 && !lines.length; i++) {
+    // Long videos can take well over 10 s to fill the panel.
+    for (let i = 0; i < 80 && !lines.length; i++) {
       await sleep(250);
       lines = readLines();
     }
@@ -160,18 +178,83 @@ async function readTranscriptInPage() {
     .filter((s) => s.startMs != null && s.text);
   if (!segments.length) return { error: 'NO_TRANSCRIPT', title };
 
-  // Which track the panel shows: the only one, the one the player is showing,
-  // or the first manual track (the panel's default); null when unsure.
+  // Which track the panel shows: the only one; on a dubbed video (several
+  // audio tracks) the auto-captions of the spoken language; otherwise the
+  // video's default caption track, or the first manual track. null when
+  // unsure. The player's own caption setting is NOT a guide: the panel keeps
+  // the default track whatever captions the viewer has switched on. And the
+  // track list is sorted by language name, so "first manual track" alone
+  // labelled an English TED talk as Arabic.
   let language = null;
   if (tracks.length === 1) {
     language = tracks[0].languageCode;
   } else {
-    try {
-      language = player?.getOption?.('captions', 'track')?.languageCode ?? null;
-    } catch {}
+    const list = response?.captions?.playerCaptionsTracklistRenderer;
+    const audioTracks = list?.audioTracks ?? [];
+    const audio = audioTracks[list?.defaultAudioTrackIndex ?? 0];
+    if (audioTracks.length > 1) {
+      // "ja.4" -> "ja"
+      const spoken = audio?.audioTrackId?.split(/[.-]/)[0];
+      language =
+        tracks.find(
+          (t) => t.kind === 'asr' && t.languageCode.split('-')[0] === spoken
+        )?.languageCode ?? null;
+    }
+    if (!language) {
+      language = tracks[audio?.defaultCaptionTrackIndex]?.languageCode ?? null;
+    }
     if (!language) {
       language =
         (tracks.find((t) => t.kind !== 'asr') ?? tracks[0])?.languageCode ?? null;
+    }
+    // With several manual tracks the panel can follow the viewer's own
+    // language instead (an English panel on a video whose default track is
+    // Chinese). When the text is plainly in another script than the guess,
+    // take the track written in that script.
+    const scriptOfLanguage = (code) => {
+      const base = String(code).split('-')[0];
+      if (['zh', 'yue'].includes(base)) return 'han';
+      if (base === 'ja') return 'kana';
+      if (base === 'ko') return 'hangul';
+      if (['ru', 'uk', 'bg', 'sr', 'be', 'mk', 'kk', 'mn'].includes(base)) {
+        return 'cyrillic';
+      }
+      if (['ar', 'fa', 'ur', 'ps'].includes(base)) return 'arabic';
+      if (['hi', 'mr', 'ne'].includes(base)) return 'devanagari';
+      if (base === 'th') return 'thai';
+      if (base === 'el') return 'greek';
+      if (['he', 'iw', 'yi'].includes(base)) return 'hebrew';
+      return 'latin';
+    };
+    const sample = segments
+      .slice(0, 60)
+      .map((s) => s.text)
+      .join(' ');
+    const count = (re) => (sample.match(re) || []).length;
+    const scripts = {
+      kana: count(/[\u3040-\u30ff]/g),
+      han: count(/[\u4e00-\u9fff]/g),
+      hangul: count(/[\uac00-\ud7af]/g),
+      cyrillic: count(/[\u0400-\u04ff]/g),
+      arabic: count(/[\u0600-\u06ff]/g),
+      devanagari: count(/[\u0900-\u097f]/g),
+      thai: count(/[\u0e00-\u0e7f]/g),
+      greek: count(/[\u0370-\u03ff]/g),
+      hebrew: count(/[\u0590-\u05ff]/g),
+      latin: count(/[A-Za-z\u00c0-\u024f]/g),
+    };
+    // Japanese mixes kanji with kana: any real amount of kana means Japanese.
+    if (scripts.kana > scripts.han * 0.1) scripts.kana += scripts.han;
+    const textScript = Object.entries(scripts).sort((a, b) => b[1] - a[1])[0];
+    if (
+      textScript[1] > 20 &&
+      language &&
+      scriptOfLanguage(language) !== textScript[0]
+    ) {
+      const match = (t) => scriptOfLanguage(t.languageCode) === textScript[0];
+      language =
+        (tracks.find((t) => t.kind !== 'asr' && match(t)) ?? tracks.find(match))
+          ?.languageCode ?? language;
     }
   }
 

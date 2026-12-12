@@ -1,6 +1,6 @@
 {
   "name": "scribetoany-browser-extension",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "type": "module",
   "description": "Get YouTube transcripts and transcribe videos on X, Twitch, Loom, Google Drive and Dropbox with ScribeToAny",
