@@ -41,7 +41,7 @@ What you need
 • Transcriptions count toward your plan, the same as on the website. YouTube transcripts are free.
 
 Good to know
-• TikTok and Instagram block downloads from servers, and YouTube videos are only saved from their captions. To transcribe those with AI, download the video and upload the file on scribetoany.com.
+• TikTok and Instagram block downloads from servers: download those videos and upload the file on scribetoany.com. On YouTube the extension saves the video's captions; to transcribe a YouTube video with AI, paste its link in your scribetoany.com dashboard (the free plan covers the first 5 minutes).
 • Google Drive and Dropbox files need a link that anyone can open.
 
 Privacy

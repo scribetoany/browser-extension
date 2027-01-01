@@ -5,12 +5,13 @@ import { addJob } from './jobs.js';
 /**
  * YouTube transcripts from the video's own captions.
  *
- * YouTube blocks downloads from servers, so ScribeToAny can't transcribe a
- * YouTube link. What the extension can do, in the user's own browser and only
- * when they click, is read the transcript YouTube itself shows under the video
- * ("Show transcript") and save it to their account. Nothing is downloaded and
- * no minutes are used. Videos without captions still have to be downloaded
- * and uploaded on scribetoany.com.
+ * The extension doesn't transcribe YouTube videos. What it does, in the
+ * user's own browser and only when they click, is read the transcript YouTube
+ * itself shows under the video ("Show transcript") and save it to their
+ * account. Nothing is downloaded and no minutes are used. To transcribe a
+ * video with AI (one without captions, say), the user pastes its link in the
+ * scribetoany.com dashboard, which imports YouTube links while the site's
+ * YouTube import is on, or uploads the file.
  */
 
 /**
@@ -269,9 +270,9 @@ export async function readTranscriptInPage() {
 /** What to tell the user when a video's transcript can't be read. */
 export const YOUTUBE_ERRORS = {
   NO_CAPTIONS:
-    "This video has no captions, so there's no transcript to save. Download it and upload the file on scribetoany.com to transcribe it with AI.",
+    "This video has no captions, so there's no transcript to save. To transcribe it with AI, paste its link in your scribetoany.com dashboard or upload the file there.",
   NO_TRANSCRIPT:
-    "Couldn't open YouTube's transcript for this video. Reload the page and try again, or download the video and upload it on scribetoany.com.",
+    "Couldn't open YouTube's transcript for this video. Reload the page and try again, or paste its link in your scribetoany.com dashboard to transcribe it with AI.",
   NO_ACCESS:
     "Couldn't read this tab. Click the ScribeToAny icon on the YouTube video page and try again.",
 };

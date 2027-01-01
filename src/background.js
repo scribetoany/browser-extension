@@ -121,6 +121,8 @@ ext.contextMenus.onClicked.addListener(async (info, tab) => {
       "Can't transcribe this link",
       kind === 'youtube'
         ? 'Open the video, then click the ScribeToAny icon to save its transcript.'
+        : kind === 'blocked' && platform === 'YouTube'
+        ? 'The extension saves transcripts on a YouTube video page. To transcribe a video with AI, paste its link in your scribetoany.com dashboard.'
         : kind === 'blocked'
         ? `${platform} doesn't allow downloads from servers. Download the video and upload it on scribetoany.com.`
         : 'Works with X, Twitch, Loom, Google Drive and Dropbox links, or a direct link to an audio or video file.'
