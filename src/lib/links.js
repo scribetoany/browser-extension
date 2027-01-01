@@ -1,12 +1,14 @@
 /**
  * Which pages the extension can transcribe. Mirrors the server's link import
  * (scribetoany.com): X, Twitch, Loom, Google Drive and Dropbox share links and
- * direct media files work; YouTube, TikTok and Instagram block downloads from
- * servers, so those videos have to be downloaded and uploaded instead.
+ * direct media files work; TikTok and Instagram block downloads from servers,
+ * so those videos have to be downloaded and uploaded instead.
  *
- * A YouTube video page is the exception: the extension saves the transcript
- * YouTube shows for it (its captions) instead of transcribing it. See
- * lib/youtube.js.
+ * YouTube is handled apart: on a video page the extension saves the
+ * transcript YouTube shows for it (its captions) instead of transcribing it
+ * (see lib/youtube.js). Transcribing a YouTube video with AI happens on
+ * scribetoany.com, whose dashboard imports YouTube links while the site's
+ * YouTube import is on.
  */
 
 const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;

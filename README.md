@@ -10,7 +10,7 @@ Transcribe videos on X, Twitch, Loom, Google Drive and Dropbox into text and SRT
 
 Works in Chrome, Edge and Firefox. Uses your ScribeToAny account and its plan; the free plan includes 100 minutes every month.
 
-TikTok and Instagram block downloads from servers, so videos from those sites have to be downloaded and uploaded on scribetoany.com instead. YouTube does too; there the extension saves the video's own transcript instead of transcribing it, so a video without captions still has to be downloaded and uploaded.
+TikTok and Instagram block downloads from servers, so videos from those sites have to be downloaded and uploaded on scribetoany.com instead. On YouTube the extension saves the video's own transcript instead of transcribing it; to transcribe a YouTube video with AI, for example one without captions, paste its link in your scribetoany.com dashboard (the free plan covers the first 5 minutes of a YouTube video).
 
 ## How it works
 
